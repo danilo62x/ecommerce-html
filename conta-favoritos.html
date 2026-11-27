@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Favoritos — Loja</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/cart.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+  <script>if (!Auth.isAuthenticated()) Auth.requireAuth();</script>
+</head>
+<body>
+  <div id="app"><div id="page" class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8"></div></div>
+
+  <script>
+    window.renderPage = function () {
+      if (!Auth.isAuthenticated()) return;
+      const t = UI.t;
+      const content = Account.mount('account.wishlist');
+
+      function paint() {
+        const ids = Wishlist.ids();
+        const items = Data.products.filter((p) => ids.includes(p.id));
+        let body;
+        if (items.length === 0) {
+          body = '<div class="surface-card rounded-2xl border">' + UI.emptyState({
+            icon: 'heart', title: t('account.emptyWishlist'), description: t('account.emptyWishlistDesc'),
+            action: '<a href="produtos.html" class="rounded-lg bg-brand-500 px-6 py-3 text-sm font-medium text-white hover:bg-brand-600">' + t('cart.continueShopping') + '</a>',
+          }) + '</div>';
+        } else {
+          body = '<div class="grid grid-cols-2 gap-4 sm:grid-cols-3">' + items.map((p) => UI.productCard(p)).join('') + '</div>';
+        }
+        content.innerHTML = '<div class="space-y-5"><h2 class="text-lg font-semibold text-heading">' + t('account.wishlist') + '</h2>' + body + '</div>';
+      }
+
+      paint();
+      if (!content._wishBound) {
+        content._wishBound = true;
+        // Re-render when wishlist items change (heart toggles on the cards).
+        Shop.subscribe(() => { if (document.getElementById('account-content')) paint(); });
+      }
+    };
+  </script>
+  <script src="assets/js/account.js"></script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

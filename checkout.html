@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Checkout — Loja</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/cart.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+  <script>
+    // Auth guard — redirect to login before the page renders.
+    if (!Auth.isAuthenticated()) Auth.requireAuth();
+  </script>
+</head>
+<body>
+  <div id="app"><div id="page" class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8"></div></div>
+
+  <script>
+    window.renderPage = function () {
+      if (!Auth.isAuthenticated()) return;
+      const t = UI.t, fmt = UI.fmt;
+      const page = document.getElementById('page');
+      const user = Auth.getUser();
+      const STEPS = ['identification', 'shipping', 'payment', 'review'];
+
+      const items = Cart.items();
+      if (items.length === 0) {
+        page.innerHTML = '<div class="mx-auto max-w-3xl">' + UI.emptyState({
+          icon: 'cart', title: t('cart.empty'), description: t('cart.emptyDesc'),
+          action: '<a href="produtos.html" class="rounded-lg bg-brand-500 px-6 py-3 text-sm font-medium text-white hover:bg-brand-600">' + t('cart.continueShopping') + '</a>',
+        }) + '</div>';
+        return;
+      }
+
+      const addr = (user.addresses && user.addresses[0]) || {};
+      const values = {
+        name: user.name || '', email: user.email || '', phone: '', cpf: '',
+        zip: addr.zip || '', street: addr.street || '', number: addr.number || '', complement: addr.complement || '',
+        district: addr.district || '', city: addr.city || '', state: addr.state || '',
+        shippingMethod: 'standard', payment: 'card', cardNumber: '', cardName: '', cardExpiry: '', cardCvv: '',
+      };
+      let stepIndex = 0;
+
+      function field(name, label, type, placeholder) {
+        return '<div><label class="mb-1.5 block text-sm font-medium text-heading">' + label + '</label>' +
+          '<input name="' + name + '" type="' + (type || 'text') + '" value="' + (values[name] || '') + '" placeholder="' + (placeholder || '') + '" class="h-11 w-full rounded-lg border border-themed bg-transparent px-3.5 text-sm text-body outline-none focus:border-brand-300 focus-ring" />' +
+          '<p data-err="' + name + '" class="mt-1 hidden text-xs text-error-500"></p></div>';
+      }
+
+      function validateStep() {
+        const errs = {};
+        const req = t('checkout.validation.required');
+        const step = STEPS[stepIndex];
+        const need = {
+          identification: ['name', 'email', 'phone', 'cpf'],
+          shipping: ['zip', 'street', 'number', 'district', 'city', 'state'],
+          payment: values.payment === 'card' ? ['cardNumber', 'cardName', 'cardExpiry', 'cardCvv'] : [],
+          review: [],
+        }[step];
+        need.forEach((n) => { if (!String(values[n] || '').trim()) errs[n] = req; });
+        if (step === 'identification') {
+          if (values.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(values.email)) errs.email = t('checkout.validation.email');
+          if (values.name && values.name.trim().length < 3) errs.name = t('checkout.validation.min');
+        }
+        if (step === 'payment' && values.payment === 'card') {
+          if (values.cardNumber && values.cardNumber.replace(/\s/g, '').length < 13) errs.cardNumber = t('checkout.validation.cardNumber');
+          if (values.cardCvv && values.cardCvv.length < 3) errs.cardCvv = t('checkout.validation.cvv');
+        }
+        return errs;
+      }
+
+      function stepBody() {
+        const step = STEPS[stepIndex];
+        if (step === 'identification') {
+          return '<div class="space-y-4"><h2 class="text-lg font-semibold text-heading">' + t('checkout.identification.title') + '</h2>' +
+            field('name', t('checkout.identification.name')) +
+            '<div class="grid gap-4 sm:grid-cols-2">' + field('email', t('checkout.identification.email'), 'email') + field('phone', t('checkout.identification.phone')) + '</div>' +
+            field('cpf', t('checkout.identification.cpf')) + '</div>';
+        }
+        if (step === 'shipping') {
+          const methods = ['standard', 'express'].map((m) =>
+            '<label class="flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-sm transition ' + (values.shippingMethod === m ? 'border-brand-500 bg-brand-50 dark:bg-brand-500/10' : 'border-themed') + '"><input type="radio" name="shippingMethod" value="' + m + '" ' + (values.shippingMethod === m ? 'checked' : '') + ' class="h-4 w-4 accent-brand-500"/><span class="text-body">' + t('checkout.shippingStep.' + m) + '</span></label>'
+          ).join('');
+          return '<div class="space-y-4"><h2 class="text-lg font-semibold text-heading">' + t('checkout.shippingStep.title') + '</h2>' +
+            '<div class="grid gap-4 sm:grid-cols-3">' + field('zip', t('checkout.shippingStep.zip')) + '<div class="sm:col-span-2">' + field('street', t('checkout.shippingStep.street')) + '</div></div>' +
+            '<div class="grid gap-4 sm:grid-cols-3">' + field('number', t('checkout.shippingStep.number')) + '<div class="sm:col-span-2">' + field('complement', t('checkout.shippingStep.complement')) + '</div></div>' +
+            '<div class="grid gap-4 sm:grid-cols-3">' + field('district', t('checkout.shippingStep.district')) + field('city', t('checkout.shippingStep.city')) + field('state', t('checkout.shippingStep.state')) + '</div>' +
+            '<div><p class="mb-2 text-sm font-medium text-heading">' + t('checkout.shippingStep.method') + '</p><div class="space-y-2">' + methods + '</div></div></div>';
+        }
+        if (step === 'payment') {
+          const tabs = ['card', 'pix', 'boleto'].map((m) =>
+            '<button type="button" data-pay="' + m + '" class="flex flex-col items-center gap-2 rounded-lg border px-3 py-4 text-sm font-medium transition ' + (values.payment === m ? 'border-brand-500 bg-brand-50 text-brand-600 dark:bg-brand-500/10' : 'border-themed text-body') + '">' + icon(m === 'card' ? 'credit-card' : m === 'pix' ? 'zap' : 'list', { size: 22 }) + t('checkout.payment.' + m) + '</button>'
+          ).join('');
+          let extra = '';
+          if (values.payment === 'card') {
+            extra = '<div class="space-y-4 pt-2">' + field('cardNumber', t('checkout.payment.cardNumber'), 'text', '0000 0000 0000 0000') + field('cardName', t('checkout.payment.cardName')) + '<div class="grid grid-cols-2 gap-4">' + field('cardExpiry', t('checkout.payment.cardExpiry'), 'text', 'MM/AA') + field('cardCvv', t('checkout.payment.cardCvv'), 'text', '123') + '</div></div>';
+          } else if (values.payment === 'pix') {
+            extra = '<p class="rounded-lg bg-blue-light-50 p-4 text-sm text-blue-light-700 dark:bg-blue-light-500/10">' + t('checkout.payment.pixInfo') + '</p>';
+          } else {
+            extra = '<p class="rounded-lg bg-warning-50 p-4 text-sm text-warning-700 dark:bg-warning-500/10">' + t('checkout.payment.boletoInfo') + '</p>';
+          }
+          return '<div class="space-y-4"><h2 class="text-lg font-semibold text-heading">' + t('checkout.payment.title') + '</h2><div class="grid grid-cols-3 gap-2">' + tabs + '</div>' + extra + '</div>';
+        }
+        // review
+        const itemRows = items.map((item) => '<div class="flex items-center justify-between text-sm"><span class="text-body">' + item.qty + '× ' + item.name + '</span><span class="text-heading">' + fmt(item.price * item.qty) + '</span></div>').join('');
+        return '<div class="space-y-5"><h2 class="text-lg font-semibold text-heading">' + t('checkout.review.title') + '</h2>' +
+          '<div class="rounded-lg border border-themed p-4"><p class="text-sm font-medium text-heading">' + t('checkout.review.deliverTo') + '</p><p class="mt-1 text-sm text-muted">' + values.name + ' — ' + values.street + ', ' + values.number + ', ' + values.district + ', ' + values.city + '/' + values.state + '</p></div>' +
+          '<div class="rounded-lg border border-themed p-4"><p class="text-sm font-medium text-heading">' + t('checkout.review.paymentMethod') + '</p><p class="mt-1 text-sm text-muted">' + t('checkout.payment.' + values.payment) + '</p></div>' +
+          '<div class="rounded-lg border border-themed p-4"><p class="mb-2 text-sm font-medium text-heading">' + t('checkout.review.items') + '</p><div class="space-y-2">' + itemRows + '</div></div></div>';
+      }
+
+      function summary() {
+        const subtotal = Cart.subtotal(), discount = Cart.discount(), shipping = Cart.shipping(), total = Cart.total();
+        const rows = items.map((item) => '<div class="flex gap-3"><img src="' + item.image + '" alt="' + item.name + '" class="h-14 w-14 rounded-lg border border-themed object-cover"/><div class="flex flex-1 flex-col text-sm"><span class="line-clamp-1 text-heading">' + item.name + '</span><span class="text-xs text-muted">×' + item.qty + '</span><span class="mt-auto font-medium text-heading">' + fmt(item.price * item.qty) + '</span></div></div>').join('');
+        return '<div><div class="surface-card sticky top-32 rounded-2xl border p-6"><h2 class="text-lg font-semibold text-heading">' + t('checkout.summary') + '</h2><div class="mt-4 max-h-52 space-y-3 overflow-y-auto pr-1">' + rows + '</div>' +
+          '<div class="mt-5 space-y-2 border-t border-themed pt-4 text-sm">' +
+            '<div class="flex justify-between text-body"><span>' + t('cart.subtotal') + '</span><span>' + fmt(subtotal) + '</span></div>' +
+            (discount > 0 ? '<div class="flex justify-between text-success-600"><span>' + t('cart.discount') + '</span><span>-' + fmt(discount) + '</span></div>' : '') +
+            '<div class="flex justify-between text-body"><span>' + t('cart.shipping') + '</span><span>' + (shipping === 0 ? t('cart.shippingFree') : fmt(shipping)) + '</span></div>' +
+            '<div class="flex justify-between border-t border-themed pt-2 text-base font-bold text-heading"><span>' + t('cart.total') + '</span><span>' + fmt(total) + '</span></div>' +
+          '</div></div></div>';
+      }
+
+      function stepper() {
+        return STEPS.map((s, i) => {
+          const circle = i < stepIndex ? 'bg-success-500 text-white' : i === stepIndex ? 'bg-brand-500 text-white' : 'border border-themed text-muted';
+          const inner = i < stepIndex ? icon('check', { size: 16 }) : (i + 1);
+          const line = i < STEPS.length - 1 ? '<span class="mx-3 h-px flex-1 ' + (i < stepIndex ? 'bg-success-500' : 'bg-gray-200 dark:bg-gray-700') + '"></span>' : '';
+          return '<div class="flex flex-1 items-center last:flex-none"><div class="flex items-center gap-2"><span class="flex h-9 w-9 items-center justify-center rounded-full text-sm font-semibold transition ' + circle + '">' + inner + '</span><span class="hidden text-sm font-medium sm:block ' + (i === stepIndex ? 'text-heading' : 'text-muted') + '">' + t('checkout.steps.' + s) + '</span></div>' + line + '</div>';
+        }).join('');
+      }
+
+      function paint() {
+        const navLeft = stepIndex > 0
+          ? '<button type="button" data-back class="flex h-11 items-center gap-2 rounded-lg border border-themed px-5 text-sm font-medium text-body transition hover:bg-gray-50 dark:hover:bg-gray-800">' + icon('arrow-left', { size: 16 }) + t('common.back') + '</button>'
+          : '<a href="carrinho.html" class="flex h-11 items-center gap-2 rounded-lg border border-themed px-5 text-sm font-medium text-body transition hover:bg-gray-50 dark:hover:bg-gray-800">' + icon('arrow-left', { size: 16 }) + t('cart.title') + '</a>';
+        const submitLabel = STEPS[stepIndex] === 'review' ? t('checkout.review.placeOrder') : t('common.continue');
+
+        page.innerHTML =
+          '<h1 class="text-2xl font-bold text-heading sm:text-3xl">' + t('checkout.title') + '</h1>' +
+          '<div class="mt-6 flex items-center">' + stepper() + '</div>' +
+          '<form data-checkout-form class="mt-8 grid gap-8 lg:grid-cols-[1fr_340px]">' +
+            '<div class="surface-card rounded-2xl border p-6">' + stepBody() +
+              '<div class="mt-8 flex items-center justify-between gap-3">' + navLeft +
+                '<button type="submit" class="flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-brand-500 px-6 text-sm font-medium text-white transition hover:bg-brand-600 sm:flex-none">' + submitLabel + icon('arrow-right', { size: 16 }) + '</button>' +
+              '</div>' +
+            '</div>' + summary() +
+          '</form>';
+      }
+
+      function syncInputs() {
+        page.querySelectorAll('[name]').forEach((el) => {
+          if (el.type === 'radio') { if (el.checked) values[el.name] = el.value; }
+          else if (values[el.name] !== undefined) values[el.name] = el.value;
+        });
+      }
+      function showErrors(errs) {
+        page.querySelectorAll('[data-err]').forEach((p) => p.classList.add('hidden'));
+        Object.keys(errs).forEach((k) => {
+          const el = page.querySelector('[data-err="' + k + '"]');
+          if (el) { el.textContent = errs[k]; el.classList.remove('hidden'); }
+        });
+      }
+
+      paint();
+
+      if (!page._coBound) {
+        page._coBound = true;
+        page.addEventListener('click', (e) => {
+          const pay = e.target.closest('[data-pay]');
+          if (pay) { syncInputs(); values.payment = pay.getAttribute('data-pay'); paint(); return; }
+          const back = e.target.closest('[data-back]');
+          if (back) { syncInputs(); stepIndex = Math.max(0, stepIndex - 1); paint(); return; }
+        });
+        page.addEventListener('change', (e) => {
+          if (e.target.name === 'shippingMethod') values.shippingMethod = e.target.value;
+        });
+        page.addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (!e.target.closest('[data-checkout-form]')) return;
+          syncInputs();
+          const errs = validateStep();
+          if (Object.keys(errs).length) { showErrors(errs); return; }
+          if (stepIndex < STEPS.length - 1) { stepIndex++; paint(); return; }
+          // place order
+          const address = values.street + ', ' + values.number + ' - ' + values.district + ', ' + values.city + '/' + values.state;
+          Orders.placeOrder({
+            items: Cart.items(), subtotal: Cart.subtotal(), discount: Cart.discount(),
+            shipping: Cart.shipping(), total: Cart.total(), payment: values.payment, shippingAddress: address,
+          });
+          Cart.clear();
+          window.location.href = 'pedido-confirmado.html';
+        });
+      }
+    };
+  </script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

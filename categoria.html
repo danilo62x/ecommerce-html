@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Categoria — Loja</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/cart.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+</head>
+<body>
+  <div id="app"><div id="page" class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8"></div></div>
+
+  <script>
+    window.renderPage = function () {
+      const t = UI.t;
+      const slug = new URLSearchParams(location.search).get('slug') || '';
+      const category = Data.findCategory(slug);
+      const page = document.getElementById('page');
+
+      if (!category) {
+        page.innerHTML =
+          '<div class="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">' +
+          '<p class="text-title-xl font-bold text-brand-500 sm:text-title-2xl">404</p>' +
+          '<h1 class="mt-2 text-2xl font-bold text-heading sm:text-3xl">' + t('notFound.title') + '</h1>' +
+          '<p class="mx-auto mt-3 max-w-md text-sm text-muted">' + t('notFound.subtitle') + '</p>' +
+          '<a href="index.html" class="mt-8 flex h-12 items-center gap-2 rounded-lg bg-brand-500 px-6 text-sm font-medium text-white transition hover:bg-brand-600">' + icon('home', { size: 18 }) + t('notFound.cta') + '</a></div>';
+        return;
+      }
+
+      const name = t('categories.' + slug + '.name');
+      page.innerHTML =
+        UI.breadcrumb([
+          { label: t('breadcrumb.home'), to: 'index.html' },
+          { label: t('common.products'), to: 'produtos.html' },
+          { label: name },
+        ]) +
+        '<div class="mb-8 mt-4"><h1 class="text-2xl font-bold text-heading sm:text-3xl">' + name + '</h1><p class="mt-1 text-sm text-muted">' + t('categories.' + slug + '.desc') + '</p></div>' +
+        '<div id="catalog-mount"></div>';
+      Catalog.renderCatalog(document.getElementById('catalog-mount'), { fixedCategory: slug });
+    };
+  </script>
+  <script src="assets/js/catalog.js"></script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

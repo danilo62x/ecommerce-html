@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Catálogo — Loja</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/cart.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+</head>
+<body>
+  <div id="app"><div id="page" class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8"></div></div>
+
+  <script>
+    window.renderPage = function () {
+      const t = UI.t;
+      const params = new URLSearchParams(location.search);
+      const sort = params.get('sort') || 'relevance';
+      const page = document.getElementById('page');
+      page.innerHTML =
+        UI.breadcrumb([{ label: t('breadcrumb.home'), to: 'index.html' }, { label: t('catalog.title') }]) +
+        '<h1 class="mb-8 mt-4 text-2xl font-bold text-heading sm:text-3xl">' + t('catalog.title') + '</h1>' +
+        '<div id="catalog-mount"></div>';
+      Catalog.renderCatalog(document.getElementById('catalog-mount'), { initialSort: sort });
+    };
+  </script>
+  <script src="assets/js/catalog.js"></script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Pedido confirmado — Loja</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/cart.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+</head>
+<body>
+  <div id="app"><div id="page" class="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8"></div></div>
+
+  <script>
+    window.renderPage = function () {
+      const t = UI.t, fmt = UI.fmt;
+      const page = document.getElementById('page');
+      const lastId = Orders.lastOrderId();
+      const order = lastId ? Orders.getOrder(lastId) : null;
+
+      if (!order) {
+        page.innerHTML = UI.emptyState({
+          icon: 'package', title: t('confirmation.noOrder'),
+          action: '<a href="produtos.html" class="rounded-lg bg-brand-500 px-6 py-3 text-sm font-medium text-white hover:bg-brand-600">' + t('confirmation.keepShopping') + '</a>',
+        });
+        return;
+      }
+
+      const items = order.items.map((item) =>
+        '<div class="flex items-center gap-3"><img src="' + item.image + '" alt="' + item.name + '" class="h-14 w-14 rounded-lg border border-themed object-cover"/><div class="flex-1 text-sm"><p class="text-heading">' + item.name + '</p><p class="text-xs text-muted">×' + item.qty + '</p></div><span class="text-sm font-medium text-heading">' + fmt(item.price * item.qty) + '</span></div>'
+      ).join('');
+
+      const steps = ['step1', 'step2', 'step3'].map((s, i) =>
+        '<li class="flex items-start gap-3"><span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-600 dark:bg-brand-500/15">' + (i + 1) + '</span><span class="text-sm text-body">' + t('confirmation.' + s) + '</span></li>'
+      ).join('');
+
+      page.innerHTML =
+        '<div class="text-center"><span class="inline-flex h-20 w-20 items-center justify-center rounded-full bg-success-50 text-success-500 dark:bg-success-500/15">' + icon('check', { size: 40, strokeWidth: 2.5 }) + '</span><h1 class="mt-6 text-2xl font-bold text-heading sm:text-3xl">' + t('confirmation.title') + '</h1><p class="mx-auto mt-3 max-w-md text-sm text-muted">' + t('confirmation.subtitle') + '</p></div>' +
+        '<div class="surface-card mt-8 rounded-2xl border p-6"><div class="flex items-center justify-between border-b border-themed pb-4"><span class="text-sm text-muted">' + t('confirmation.orderNumber') + '</span><span class="text-lg font-bold text-brand-600">' + order.id + '</span></div><div class="mt-5 space-y-3">' + items + '</div><div class="mt-5 flex justify-between border-t border-themed pt-4 text-base font-bold text-heading"><span>' + t('cart.total') + '</span><span>' + fmt(order.total) + '</span></div></div>' +
+        '<div class="surface-card mt-6 rounded-2xl border p-6"><h2 class="text-base font-semibold text-heading">' + t('confirmation.nextSteps') + '</h2><ol class="mt-4 space-y-4">' + steps + '</ol></div>' +
+        '<div class="mt-8 flex flex-col gap-3 sm:flex-row"><a href="conta-pedidos.html" class="flex h-12 flex-1 items-center justify-center rounded-lg bg-brand-500 text-sm font-medium text-white transition hover:bg-brand-600">' + t('confirmation.viewOrder') + '</a><a href="produtos.html" class="flex h-12 flex-1 items-center justify-center rounded-lg border border-themed text-sm font-medium text-body transition hover:bg-gray-50 dark:hover:bg-gray-800">' + t('confirmation.keepShopping') + '</a></div>';
+    };
+  </script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

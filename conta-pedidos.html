@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Pedidos — Loja</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/cart.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+  <script>if (!Auth.isAuthenticated()) Auth.requireAuth();</script>
+</head>
+<body>
+  <div id="app"><div id="page" class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8"></div></div>
+
+  <script>
+    window.renderPage = function () {
+      if (!Auth.isAuthenticated()) return;
+      const t = UI.t, fmt = UI.fmt, lang = UI.lang;
+      const content = Account.mount('account.orders');
+      const orders = Orders.all();
+      const STATUS_FLOW = ['placed', 'paid', 'shipped', 'delivered'];
+      const STATUS_COLOR = {
+        placed: 'bg-blue-light-50 text-blue-light-700 dark:bg-blue-light-500/15 dark:text-blue-light-500',
+        paid: 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400',
+        shipped: 'bg-warning-50 text-warning-700 dark:bg-warning-500/15 dark:text-warning-500',
+        delivered: 'bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-500',
+      };
+      let expanded = orders[0] ? orders[0].id : null;
+
+      function paint() {
+        if (orders.length === 0) {
+          content.innerHTML = '<div class="surface-card rounded-2xl border">' + UI.emptyState({
+            icon: 'package', title: t('account.noOrders'), description: t('account.noOrdersDesc'),
+            action: '<a href="produtos.html" class="rounded-lg bg-brand-500 px-6 py-3 text-sm font-medium text-white hover:bg-brand-600">' + t('cart.continueShopping') + '</a>',
+          }) + '</div>';
+          return;
+        }
+        content.innerHTML = '<div class="space-y-4">' + orders.map((o) => {
+          const statusIndex = STATUS_FLOW.indexOf(o.status);
+          const isOpen = expanded === o.id;
+          let detail = '';
+          if (isOpen) {
+            const timeline = STATUS_FLOW.map((s, i) => {
+              const circle = i <= statusIndex ? 'bg-success-500 text-white' : 'border border-themed text-muted';
+              const inner = i <= statusIndex ? icon('check', { size: 14 }) : (i + 1);
+              const line = i < STATUS_FLOW.length - 1 ? '<span class="mx-2 h-px flex-1 ' + (i < statusIndex ? 'bg-success-500' : 'bg-gray-200 dark:bg-gray-700') + '"></span>' : '';
+              return '<div class="flex flex-1 items-center last:flex-none"><div class="flex flex-col items-center gap-1.5"><span class="flex h-8 w-8 items-center justify-center rounded-full text-xs ' + circle + '">' + inner + '</span><span class="hidden text-[10px] text-muted sm:block">' + t('account.orderStatus.' + s) + '</span></div>' + line + '</div>';
+            }).join('');
+            const its = o.items.map((item) => '<div class="flex items-center gap-3"><img src="' + item.image + '" alt="' + item.name + '" class="h-12 w-12 rounded-lg border border-themed object-cover"/><div class="flex-1 text-sm"><p class="text-heading">' + item.name + '</p><p class="text-xs text-muted">×' + item.qty + '</p></div><span class="text-sm text-heading">' + fmt(item.price * item.qty) + '</span></div>').join('');
+            detail = '<div class="border-t border-themed p-5"><div class="mb-6"><p class="mb-3 text-sm font-medium text-heading">' + t('account.timeline') + '</p><div class="flex items-center">' + timeline + '</div></div><div class="space-y-3">' + its + '</div><p class="mt-4 text-xs text-muted">' + icon('map-pin', { size: 13, className: 'mr-1 inline' }) + o.shippingAddress + '</p></div>';
+          }
+          return '<div class="surface-card overflow-hidden rounded-2xl border"><button type="button" data-toggle="' + o.id + '" class="flex w-full items-center justify-between gap-4 p-5 text-left"><div><p class="font-semibold text-heading">' + o.id + '</p><p class="text-xs text-muted">' + t('account.orderDate') + ': ' + new Date(o.createdAt).toLocaleDateString(lang()) + ' · ' + t('account.orderItems', { count: o.items.length }) + '</p></div><div class="flex items-center gap-3"><span class="rounded-full px-2.5 py-1 text-xs font-medium ' + STATUS_COLOR[o.status] + '">' + t('account.orderStatus.' + o.status) + '</span><span class="font-semibold text-heading">' + fmt(o.total) + '</span>' + icon(isOpen ? 'chevron-down' : 'chevron-right', { size: 18, className: 'text-muted' }) + '</div></button>' + detail + '</div>';
+        }).join('') + '</div>';
+      }
+
+      paint();
+      if (!content._ordersBound) {
+        content._ordersBound = true;
+        content.addEventListener('click', (e) => {
+          const tg = e.target.closest('[data-toggle]');
+          if (tg) { const id = tg.getAttribute('data-toggle'); expanded = expanded === id ? null : id; paint(); }
+        });
+      }
+    };
+  </script>
+  <script src="assets/js/account.js"></script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

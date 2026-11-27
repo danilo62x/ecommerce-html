@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Endereços — Loja</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/cart.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+  <script>if (!Auth.isAuthenticated()) Auth.requireAuth();</script>
+</head>
+<body>
+  <div id="app"><div id="page" class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8"></div></div>
+
+  <script>
+    window.renderPage = function () {
+      if (!Auth.isAuthenticated()) return;
+      const t = UI.t;
+      const content = Account.mount('account.addresses');
+      let editing = null, showForm = false;
+
+      function field(name, label, value, placeholder) {
+        return '<div><label class="mb-1.5 block text-sm font-medium text-heading">' + label + '</label><input name="' + name + '" value="' + (value || '') + '" placeholder="' + (placeholder || '') + '" class="h-11 w-full rounded-lg border border-themed bg-transparent px-3.5 text-sm text-body outline-none focus:border-brand-300 focus-ring"/><p data-err="' + name + '" class="mt-1 hidden text-xs text-error-500"></p></div>';
+      }
+
+      function paint() {
+        const user = Auth.getUser();
+        const addresses = user.addresses || [];
+        const v = editing || {};
+
+        const form = showForm
+          ? '<div class="surface-card rounded-2xl border p-6"><h3 class="mb-4 font-semibold text-heading">' + (editing ? t('account.editAddress') : t('account.addAddress')) + '</h3>' +
+            '<form data-addr-form class="space-y-4">' +
+              '<div class="grid gap-4 sm:grid-cols-2">' + field('label', t('account.addresses'), v.label, 'Casa / Trabalho') + field('recipient', t('checkout.identification.name'), v.recipient) + '</div>' +
+              '<div class="grid gap-4 sm:grid-cols-3">' + field('zip', t('checkout.shippingStep.zip'), v.zip) + '<div class="sm:col-span-2">' + field('street', t('checkout.shippingStep.street'), v.street) + '</div></div>' +
+              '<div class="grid gap-4 sm:grid-cols-3">' + field('number', t('checkout.shippingStep.number'), v.number) + '<div class="sm:col-span-2">' + field('complement', t('checkout.shippingStep.complement'), v.complement) + '</div></div>' +
+              '<div class="grid gap-4 sm:grid-cols-3">' + field('district', t('checkout.shippingStep.district'), v.district) + field('city', t('checkout.shippingStep.city'), v.city) + field('state', t('checkout.shippingStep.state'), v.state) + '</div>' +
+              '<div class="flex gap-3 pt-2"><button type="submit" class="h-11 rounded-lg bg-brand-500 px-6 text-sm font-medium text-white hover:bg-brand-600">' + t('common.save') + '</button><button type="button" data-cancel class="h-11 rounded-lg border border-themed px-6 text-sm font-medium text-body hover:bg-gray-50 dark:hover:bg-gray-800">' + t('common.cancel') + '</button></div>' +
+            '</form></div>'
+          : '';
+
+        let list;
+        if (addresses.length === 0 && !showForm) {
+          list = '<div class="surface-card rounded-2xl border">' + UI.emptyState({ icon: 'map-pin', title: t('account.noAddresses'), description: t('account.noAddressesDesc') }) + '</div>';
+        } else {
+          list = '<div class="grid gap-4 sm:grid-cols-2">' + addresses.map((a) =>
+            '<div class="surface-card rounded-2xl border p-5"><div class="flex items-start justify-between"><div class="flex items-center gap-2"><span class="font-medium text-heading">' + a.label + '</span>' + (a.isDefault ? '<span class="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-600 dark:bg-brand-500/15">' + t('account.defaultAddress') + '</span>' : '') + '</div><div class="flex gap-1"><button type="button" data-edit="' + a.id + '" class="text-gray-400 hover:text-brand-600" aria-label="' + t('common.edit') + '">' + icon('edit', { size: 16 }) + '</button><button type="button" data-del="' + a.id + '" class="text-gray-400 hover:text-error-500" aria-label="' + t('common.delete') + '">' + icon('trash', { size: 16 }) + '</button></div></div>' +
+            '<p class="mt-2 text-sm text-body">' + a.recipient + '</p><p class="text-sm text-muted">' + a.street + ', ' + a.number + (a.complement ? ' — ' + a.complement : '') + '</p><p class="text-sm text-muted">' + a.district + ', ' + a.city + '/' + a.state + ' · ' + a.zip + '</p></div>'
+          ).join('') + '</div>';
+        }
+
+        content.innerHTML =
+          '<div class="space-y-5"><div class="flex items-center justify-between"><h2 class="text-lg font-semibold text-heading">' + t('account.addressBook') + '</h2>' +
+          (!showForm ? '<button type="button" data-add class="flex h-10 items-center gap-2 rounded-lg bg-brand-500 px-4 text-sm font-medium text-white transition hover:bg-brand-600">' + icon('plus', { size: 16 }) + t('account.addAddress') + '</button>' : '') +
+          '</div>' + form + list + '</div>';
+      }
+
+      paint();
+
+      if (!content._addrBound) {
+        content._addrBound = true;
+        content.addEventListener('click', (e) => {
+          if (e.target.closest('[data-add]')) { editing = null; showForm = true; paint(); return; }
+          const ed = e.target.closest('[data-edit]');
+          if (ed) { const id = Number(ed.getAttribute('data-edit')); editing = (Auth.getUser().addresses || []).find((a) => a.id === id) || null; showForm = true; paint(); return; }
+          const del = e.target.closest('[data-del]');
+          if (del) { Auth.removeAddress(Number(del.getAttribute('data-del'))); UI.notify(t('account.addressRemoved'), 'info'); paint(); return; }
+          if (e.target.closest('[data-cancel]')) { showForm = false; editing = null; paint(); return; }
+        });
+        content.addEventListener('submit', (e) => {
+          const form = e.target.closest('[data-addr-form]');
+          if (!form) return;
+          e.preventDefault();
+          const vals = {};
+          form.querySelectorAll('[name]').forEach((el) => (vals[el.name] = el.value));
+          const required = ['label', 'recipient', 'street', 'number', 'district', 'city', 'state', 'zip'];
+          let ok = true;
+          form.querySelectorAll('[data-err]').forEach((p) => p.classList.add('hidden'));
+          required.forEach((n) => {
+            if (!String(vals[n] || '').trim()) {
+              ok = false;
+              const errEl = form.querySelector('[data-err="' + n + '"]');
+              if (errEl) { errEl.textContent = t('checkout.validation.required'); errEl.classList.remove('hidden'); }
+            }
+          });
+          if (!ok) return;
+          if (editing) Auth.updateAddress(editing.id, vals);
+          else Auth.addAddress(vals);
+          UI.notify(t('account.addressSaved'), 'success');
+          showForm = false; editing = null; paint();
+        });
+      }
+    };
+  </script>
+  <script src="assets/js/account.js"></script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

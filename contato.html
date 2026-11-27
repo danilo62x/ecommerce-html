@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Contato — Loja</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/cart.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+</head>
+<body>
+  <div id="app"><div id="page" class="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8"></div></div>
+
+  <script>
+    window.renderPage = function () {
+      const t = UI.t;
+      const page = document.getElementById('page');
+      const info = [
+        { icon: 'mail', label: t('contact.email'), value: 'contato@loja.com' },
+        { icon: 'phone', label: t('contact.phone'), value: '+55 11 4000-0000' },
+        { icon: 'map-pin', label: t('contact.address'), value: t('contact.addressValue') },
+        { icon: 'clock', label: t('contact.hours'), value: t('contact.hoursValue') },
+      ];
+
+      function fld(name, label, type) {
+        return '<div><label class="mb-1.5 block text-sm font-medium text-heading">' + label + '</label><input name="' + name + '" type="' + (type || 'text') + '" class="h-11 w-full rounded-lg border border-themed bg-transparent px-3.5 text-sm text-body outline-none focus:border-brand-300 focus-ring"/><p data-err="' + name + '" class="mt-1 hidden text-xs text-error-500"></p></div>';
+      }
+
+      const infoHtml = info.map((i) => '<div class="flex items-start gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-500 dark:bg-brand-500/15">' + icon(i.icon, { size: 18 }) + '</span><div><p class="text-xs text-muted">' + i.label + '</p><p class="text-sm font-medium text-heading">' + i.value + '</p></div></div>').join('');
+
+      page.innerHTML =
+        UI.breadcrumb([{ label: t('breadcrumb.home'), to: 'index.html' }, { label: t('common.contact') }]) +
+        '<div class="mt-8 text-center"><h1 class="text-3xl font-bold text-heading">' + t('contact.title') + '</h1><p class="mx-auto mt-2 max-w-md text-sm text-muted">' + t('contact.subtitle') + '</p></div>' +
+        '<div class="mt-10 grid gap-8 lg:grid-cols-[1fr_320px]">' +
+          '<div class="surface-card rounded-2xl border p-6 sm:p-8"><form data-contact-form class="space-y-4">' +
+            '<div class="grid gap-4 sm:grid-cols-2">' + fld('name', t('contact.name')) + fld('email', t('contact.email'), 'email') + '</div>' +
+            fld('subject', t('contact.subject')) +
+            '<div><label class="mb-1.5 block text-sm font-medium text-heading">' + t('contact.message') + '</label><textarea name="message" rows="5" class="w-full rounded-lg border border-themed bg-transparent px-3.5 py-2.5 text-sm text-body outline-none focus:border-brand-300 focus-ring"></textarea><p data-err="message" class="mt-1 hidden text-xs text-error-500"></p></div>' +
+            '<button type="submit" data-submit class="flex h-11 items-center gap-2 rounded-lg bg-brand-500 px-6 text-sm font-medium text-white transition hover:bg-brand-600 disabled:opacity-60">' + icon('mail', { size: 16 }) + t('contact.send') + '</button>' +
+          '</form></div>' +
+          '<div class="space-y-4"><div class="surface-card rounded-2xl border p-6"><h2 class="font-semibold text-heading">' + t('contact.infoTitle') + '</h2><div class="mt-4 space-y-4">' + infoHtml + '</div></div></div>' +
+        '</div>';
+
+      if (!page._contactBound) {
+        page._contactBound = true;
+        page.addEventListener('submit', (e) => {
+          const form = e.target.closest('[data-contact-form]');
+          if (!form) return;
+          e.preventDefault();
+          const vals = {};
+          form.querySelectorAll('[name]').forEach((el) => (vals[el.name] = el.value));
+          form.querySelectorAll('[data-err]').forEach((p) => p.classList.add('hidden'));
+          let ok = true;
+          ['name', 'email', 'subject', 'message'].forEach((n) => {
+            let msg = '';
+            if (!String(vals[n] || '').trim()) msg = t('checkout.validation.required');
+            else if (n === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(vals[n])) msg = t('checkout.validation.email');
+            else if (n === 'message' && vals[n].trim().length < 10) msg = t('checkout.validation.min');
+            if (msg) { ok = false; const el = form.querySelector('[data-err="' + n + '"]'); if (el) { el.textContent = msg; el.classList.remove('hidden'); } }
+          });
+          if (!ok) return;
+          const btn = form.querySelector('[data-submit]');
+          btn.disabled = true; btn.textContent = t('contact.sending');
+          setTimeout(() => { UI.notify(t('contact.success'), 'success'); form.reset(); btn.disabled = false; window.renderPage(); }, 600);
+        });
+      }
+    };
+  </script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

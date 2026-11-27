@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Produto — Loja</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/cart.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+</head>
+<body>
+  <div id="app"><div id="page" class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8"></div></div>
+
+  <script>
+    window.renderPage = function () {
+      const t = UI.t;
+      const slug = new URLSearchParams(location.search).get('slug') || '';
+      const product = Data.findProduct(slug);
+      const page = document.getElementById('page');
+
+      if (!product) {
+        page.innerHTML =
+          '<div class="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">' +
+          '<p class="text-title-xl font-bold text-brand-500 sm:text-title-2xl">404</p>' +
+          '<h1 class="mt-2 text-2xl font-bold text-heading sm:text-3xl">' + t('notFound.title') + '</h1>' +
+          '<p class="mx-auto mt-3 max-w-md text-sm text-muted">' + t('notFound.subtitle') + '</p>' +
+          '<a href="index.html" class="mt-8 flex h-12 items-center gap-2 rounded-lg bg-brand-500 px-6 text-sm font-medium text-white transition hover:bg-brand-600">' + icon('home', { size: 18 }) + t('notFound.cta') + '</a></div>';
+        return;
+      }
+
+      const images = Data.productImages(product.slug, 4);
+      const outOfStock = product.stock === 0;
+      const related = Data.relatedProducts(product);
+
+      // local view state
+      const view = { img: 0, color: product.variants.colors[0], size: product.variants.sizes[0], qty: 1, tab: 'description' };
+
+      function stockLabel() {
+        if (outOfStock) return { text: t('product.outOfStock'), cls: 'bg-error-50 text-error-600 dark:bg-error-500/15 dark:text-error-500', icon: 'x' };
+        if (product.stock <= 10) return { text: t('product.lowStock', { count: product.stock }), cls: 'bg-warning-50 text-warning-700 dark:bg-warning-500/15 dark:text-warning-500', icon: 'check' };
+        return { text: t('product.inStock'), cls: 'bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-500', icon: 'check' };
+      }
+
+      function gallery() {
+        const thumbs = images.map((img, i) =>
+          '<button type="button" data-thumb="' + i + '" class="overflow-hidden rounded-xl border-2 transition ' + (i === view.img ? 'border-brand-500' : 'border-themed hover:border-brand-300') + '"><img src="' + img + '" alt="' + product.name + ' ' + (i + 1) + '" class="aspect-square w-full object-cover"/></button>'
+        ).join('');
+        return '<div><div class="overflow-hidden rounded-2xl border border-themed bg-gray-100 dark:bg-gray-800"><img src="' + images[view.img] + '" alt="' + product.name + '" class="aspect-square w-full object-cover"/></div><div class="mt-4 grid grid-cols-4 gap-3">' + thumbs + '</div></div>';
+      }
+
+      function info() {
+        const sl = stockLabel();
+        const colors = product.variants.colors.length
+          ? '<div class="mt-6"><p class="mb-2 text-sm font-medium text-heading">' + t('product.color') + '</p><div class="flex gap-2">' +
+            product.variants.colors.map((c) => '<button type="button" data-color="' + c + '" aria-label="' + c + '" class="h-9 w-9 rounded-full border-2 transition ' + (view.color === c ? 'border-brand-500 ring-2 ring-brand-200' : 'border-themed') + '" style="background-color:' + c + '"></button>').join('') +
+            '</div></div>'
+          : '';
+        const sizes = product.variants.sizes.length
+          ? '<div class="mt-6"><p class="mb-2 text-sm font-medium text-heading">' + t('product.size') + '</p><div class="flex flex-wrap gap-2">' +
+            product.variants.sizes.map((s) => '<button type="button" data-size="' + s + '" class="flex h-10 min-w-12 items-center justify-center rounded-lg border px-3 text-sm font-medium transition ' + (view.size === s ? 'border-brand-500 bg-brand-50 text-brand-600 dark:bg-brand-500/15' : 'border-themed text-body hover:border-brand-300') + '">' + s + '</button>').join('') +
+            '</div></div>'
+          : '';
+        const trust = [
+          { icon: 'truck', key: 'home.benefits.shippingTitle' },
+          { icon: 'shield-check', key: 'home.benefits.secureTitle' },
+          { icon: 'refresh', key: 'home.benefits.returnTitle' },
+        ].map((b) => '<div class="flex flex-col items-center gap-1.5">' + icon(b.icon, { size: 22, className: 'text-brand-500' }) + '<span class="text-xs text-muted">' + t(b.key) + '</span></div>').join('');
+        const wished = Wishlist.has(product.id);
+
+        return '<div>' +
+          '<p class="text-sm font-medium uppercase tracking-wide text-muted">' + product.brand + '</p>' +
+          '<h1 class="mt-1 text-2xl font-bold text-heading sm:text-3xl">' + product.name + '</h1>' +
+          '<div class="mt-3 flex items-center gap-3">' + UI.ratingStars(product.rating, { showValue: true }) + '<span class="text-sm text-muted">' + t('product.reviews', { count: product.reviewsCount }) + '</span></div>' +
+          '<div class="mt-5">' + UI.priceTag(product.price, product.priceOld, { size: 'lg', showBadge: true }) + '</div>' +
+          '<span class="mt-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ' + sl.cls + '">' + icon(sl.icon, { size: 14 }) + sl.text + '</span>' +
+          colors + sizes +
+          '<div class="mt-7 flex flex-wrap items-center gap-3">' + UI.quantityStepper(view.qty, { max: Math.max(1, product.stock) }) +
+            '<button type="button" data-add ' + (outOfStock ? 'disabled' : '') + ' class="flex h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-brand-500 px-6 text-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50">' + icon('cart', { size: 18 }) + t('product.addToCart') + '</button>' +
+            '<button type="button" data-wish-toggle aria-label="' + (wished ? t('product.removeFromWishlist') : t('product.addToWishlist')) + '" class="flex h-12 w-12 items-center justify-center rounded-lg border border-themed text-body transition hover:text-error-500">' + icon(wished ? 'heart-filled' : 'heart', { size: 20, className: wished ? 'text-error-500' : '' }) + '</button>' +
+          '</div>' +
+          '<div class="mt-7 grid grid-cols-3 gap-3 border-t border-themed pt-6 text-center">' + trust + '</div>' +
+        '</div>';
+      }
+
+      function tabs() {
+        const tabBtns = ['description', 'specs', 'reviews'].map((tb) =>
+          '<button type="button" data-tab="' + tb + '" class="-mb-px border-b-2 px-4 py-3 text-sm font-medium transition ' + (view.tab === tb ? 'border-brand-500 text-brand-600' : 'border-transparent text-muted hover:text-heading') + '">' + t('product.tabs.' + tb) + '</button>'
+        ).join('');
+        let content = '';
+        if (view.tab === 'description') content = '<p class="max-w-3xl text-sm leading-relaxed text-body">' + product.description + '</p>';
+        else if (view.tab === 'specs') content = '<div class="max-w-2xl overflow-hidden rounded-xl border border-themed"><table class="w-full text-sm"><tbody>' + product.specs.map((s, i) => '<tr class="' + (i % 2 ? 'bg-gray-50 dark:bg-gray-900/40' : '') + '"><td class="w-1/3 px-4 py-3 font-medium text-heading">' + s.label + '</td><td class="px-4 py-3 text-body">' + s.value + '</td></tr>').join('') + '</tbody></table></div>';
+        else content = '<div class="max-w-3xl space-y-5">' + product.reviews.map((r) => '<div class="surface-card rounded-xl border p-5"><div class="flex items-center justify-between"><div class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-full bg-brand-50 font-semibold text-brand-600 dark:bg-brand-500/15">' + r.author.charAt(0) + '</span><div><p class="text-sm font-medium text-heading">' + r.author + '</p><p class="text-xs text-muted">' + r.date + '</p></div></div>' + UI.ratingStars(r.rating, { size: 14 }) + '</div><p class="mt-3 text-sm text-body">' + r.comment + '</p></div>').join('') + '</div>';
+        return '<div class="mt-14"><div class="flex gap-1 border-b border-themed">' + tabBtns + '</div><div class="py-6" data-tab-content>' + content + '</div></div>';
+      }
+
+      function relatedHtml() {
+        if (!related.length) return '';
+        return '<div class="mt-14"><div class="mb-6 flex items-end justify-between"><h2 class="text-xl font-bold text-heading sm:text-2xl">' + t('product.related') + '</h2></div><div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">' + related.map((p) => UI.productCard(p)).join('') + '</div></div>';
+      }
+
+      function paint() {
+        page.innerHTML =
+          UI.breadcrumb([
+            { label: t('breadcrumb.home'), to: 'index.html' },
+            { label: t('common.products'), to: 'produtos.html' },
+            { label: t('categories.' + product.category + '.name'), to: 'categoria.html?slug=' + product.category },
+            { label: product.name },
+          ]) +
+          '<div class="mt-6 grid gap-10 lg:grid-cols-2">' + gallery() + info() + '</div>' +
+          tabs() + relatedHtml();
+      }
+
+      paint();
+
+      // Page-scoped interactions (re-bound on each paint via a single delegated handler).
+      if (!page._pdpBound) {
+        page._pdpBound = true;
+        page.addEventListener('click', (e) => {
+          const thumb = e.target.closest('[data-thumb]');
+          if (thumb) { view.img = Number(thumb.getAttribute('data-thumb')); paint(); return; }
+          const colorBtn = e.target.closest('[data-color]');
+          if (colorBtn) { view.color = colorBtn.getAttribute('data-color'); paint(); return; }
+          const sizeBtn = e.target.closest('[data-size]');
+          if (sizeBtn) { view.size = sizeBtn.getAttribute('data-size'); paint(); return; }
+          const tabBtn = e.target.closest('[data-tab]');
+          if (tabBtn) { view.tab = tabBtn.getAttribute('data-tab'); paint(); return; }
+          const add = e.target.closest('[data-add]');
+          if (add && !add.disabled) {
+            Cart.addItem({
+              productId: product.id, slug: product.slug, name: product.name, price: product.price,
+              image: images[0], color: view.color, size: view.size, stock: product.stock,
+            }, view.qty);
+            UI.notify(t('product.addedToCart'), 'success');
+            UIState.set({ cartDrawerOpen: true });
+            return;
+          }
+          const wishBtn = e.target.closest('[data-wish-toggle]');
+          if (wishBtn) { Wishlist.toggle(product.id); paint(); return; }
+        });
+        // qty stepper (no cart id) — keep local qty in sync.
+        document.addEventListener('qty:change', (e) => {
+          if (page.contains(e.detail.wrap)) view.qty = e.detail.value;
+        });
+      }
+    };
+  </script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

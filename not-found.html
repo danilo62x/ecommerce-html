@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Página não encontrada — Loja</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/cart.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+</head>
+<body>
+  <div id="app"><div id="page"></div></div>
+
+  <script>
+    window.renderPage = function () {
+      const t = UI.t;
+      document.getElementById('page').innerHTML =
+        '<div class="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">' +
+        '<p class="text-title-xl font-bold text-brand-500 sm:text-title-2xl">404</p>' +
+        '<h1 class="mt-2 text-2xl font-bold text-heading sm:text-3xl">' + t('notFound.title') + '</h1>' +
+        '<p class="mx-auto mt-3 max-w-md text-sm text-muted">' + t('notFound.subtitle') + '</p>' +
+        '<a href="index.html" class="mt-8 flex h-12 items-center gap-2 rounded-lg bg-brand-500 px-6 text-sm font-medium text-white transition hover:bg-brand-600">' + icon('home', { size: 18 }) + t('notFound.cta') + '</a></div>';
+    };
+  </script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>

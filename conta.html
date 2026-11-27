@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Minha conta — Loja</title>
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+  <script src="assets/js/state.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/query.js"></script>
+  <script src="assets/js/cart.js"></script>
+  <script src="assets/js/icons.js"></script>
+  <script src="assets/js/i18n.js"></script>
+  <script>if (!Auth.isAuthenticated()) Auth.requireAuth();</script>
+</head>
+<body>
+  <div id="app"><div id="page" class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8"></div></div>
+
+  <script>
+    window.renderPage = function () {
+      if (!Auth.isAuthenticated()) return;
+      const t = UI.t, fmt = UI.fmt, lang = UI.lang;
+      const content = Account.mount('account.overview');
+      const user = Auth.getUser();
+      const orders = Orders.all();
+      const wishCount = Wishlist.count();
+
+      const stats = [
+        { icon: 'package', label: 'account.stats.orders', value: orders.length, to: 'conta-pedidos.html' },
+        { icon: 'heart', label: 'account.stats.wishlist', value: wishCount, to: 'conta-favoritos.html' },
+        { icon: 'map-pin', label: 'account.stats.addresses', value: (user.addresses || []).length, to: 'conta-enderecos.html' },
+      ].map((s) =>
+        '<a href="' + s.to + '" class="surface-card flex items-center gap-4 rounded-2xl border p-5 transition hover:shadow-theme-md"><span class="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-50 text-brand-500 dark:bg-brand-500/15">' + icon(s.icon, { size: 24 }) + '</span><div><p class="text-2xl font-bold text-heading">' + s.value + '</p><p class="text-sm text-muted">' + t(s.label) + '</p></div></a>'
+      ).join('');
+
+      let recent;
+      if (orders.length === 0) {
+        recent = UI.emptyState({ icon: 'package', title: t('account.noOrders'), description: t('account.noOrdersDesc') });
+      } else {
+        recent = '<div class="space-y-3">' + orders.slice(0, 3).map((o) =>
+          '<div class="flex items-center justify-between rounded-xl border border-themed p-4"><div><p class="font-medium text-heading">' + o.id + '</p><p class="text-xs text-muted">' + new Date(o.createdAt).toLocaleDateString(lang()) + '</p></div><span class="font-semibold text-heading">' + fmt(o.total) + '</span></div>'
+        ).join('') + '</div>';
+      }
+
+      content.innerHTML =
+        '<div class="space-y-6">' +
+          '<div class="surface-card rounded-2xl border bg-gradient-to-r from-brand-500 to-brand-600 p-6 text-white"><h2 class="text-xl font-bold">' + t('account.hello', { name: user.name }) + '</h2><p class="mt-1 text-sm text-white/80">' + t('account.memberSince') + '</p></div>' +
+          '<div class="grid grid-cols-1 gap-4 sm:grid-cols-3">' + stats + '</div>' +
+          '<div class="surface-card rounded-2xl border p-6"><div class="mb-4 flex items-center justify-between"><h3 class="font-semibold text-heading">' + t('account.recentOrders') + '</h3><a href="conta-pedidos.html" class="text-sm font-medium text-brand-600 hover:text-brand-700">' + t('common.viewAll') + '</a></div>' + recent + '</div>' +
+        '</div>';
+    };
+  </script>
+  <script src="assets/js/account.js"></script>
+  <script src="assets/js/layout.js"></script>
+</body>
+</html>
